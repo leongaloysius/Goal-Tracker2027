@@ -328,6 +328,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b==
 location.hash=t;showTab()});
 const SUPABASE_URL='https://vibmrenpeonqigidfcvj.supabase.co',SUPABASE_KEY='sb_publishable_nsVAXuhlJ0hpmMCpCsTJIg_WbcuXM6c';
 const gate=document.createElement('div');
+const gate=document.createElement('div');
 gate.style.cssText='position:fixed;inset:0;z-index:99;background:#111;color:#fff;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:24px';
 gate.innerHTML='<b>2027 Goals Tracker</b><input id="em" type="email" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button id="in">Log in</button><span id="lm"></span>';
 gate.querySelectorAll('input,button').forEach(e=>e.style.cssText='font-size:16px;padding:10px;width:240px');
@@ -365,7 +366,11 @@ const applyLive=()=>S.holdings.forEach(h=>{const l=live[h.t];if(l&&l.ts>(h.ts||0
 const num=v=>/^[\s\d.,]+$/.test(v||'')?parseFloat(String(v).replace(/,/g,'')):NaN;
 async function refreshPx(){
 const b=$('pxBtn'),m=$('pxMsg');if(busy||!S.holdings.length)return;
-ran=pxSig();busy=true;b.disabled=true;m.textContent='Looking up prices…';
+ran=pxSig();
+const tk=S.holdings.map(h=>h.t).sort().join();
+let last={};try{last=JSON.parse(localStorage.getItem('pxLast'))||{}}catch(e){}
+if(last.tk===tk&&Date.now()-(last.ts||0)<300000){m.textContent=S.asOf?'Prices last retrieved '+S.asOf+'.':'';return}
+busy=true;b.disabled=true;m.textContent='Looking up prices…';
 const get=async y=>{try{const r=await fetch('/api/price?s='+encodeURIComponent(y));return r.ok?await r.json():null}catch(e){return null}};
 const stamp=Date.now(),miss=[];let upd=0;
 const f=await get('USDSGD=X');if(f&&f.price>0){S.fx=f.price;S.fxTs=stamp}
@@ -374,8 +379,8 @@ const q=await get(CRYPTO.has(t)?t+'-USD':isSGX(t)?code(t)+'.SI':t==='CSPX'?'CSPX
 const px=!q?0:q.currency==='SGD'?q.price:q.currency==='USD'?q.price*(S.fx||0):0;
 if(px>0){h.p=Math.round(px*10000)/10000;h.n='';h.ts=stamp;live[t]={p:h.p,ts:stamp};upd++}else miss.push(t)}
 if(upd===S.holdings.length){S.hist=S.hist||{};S.hist[todayKey]=Math.round(portVal())}
-if(upd){S.asOf=new Date().toLocaleString([],{dateStyle:'medium',timeStyle:'short'});S.pxTs=stamp;savePx()}
-busy=false;b.disabled=false;render();m.textContent='Updated '+upd+' of '+S.holdings.length+'.'+(miss.length?' No price for '+miss.join(', ')+'.':'');autoPx()}
+if(upd){S.asOf=new Date().toLocaleString([],{dateStyle:'medium',timeStyle:'short'});S.pxTs=stamp;try{localStorage.setItem('pxLast',JSON.stringify({ts:stamp,tk}))}catch(e){}savePx()}
+busy=false;b.disabled=false;render();m.textContent='Updated '+upd+' of '+S.holdings.length+(upd?', retrieved '+S.asOf:'')+'.'+(miss.length?' No price for '+miss.join(', ')+'.':'');autoPx()}
 const pxSig=()=>S.holdings.length?S.holdings.map(h=>h.t+':'+h.s).slice(0,ROWS-1).join()+'|'+S.cash:'';
 const autoPx=()=>{const sig=pxSig();if(synced&&sig&&sig!==ran&&!busy)refreshPx()};
 $('pxBtn').onclick=refreshPx;
