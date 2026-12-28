@@ -363,42 +363,21 @@ const savePx=()=>{if(synced)save();else try{localStorage.setItem('goals2027',JSO
 const applyLive=()=>S.holdings.forEach(h=>{const l=live[h.t];if(l&&l.ts>(h.ts||0)){h.p=l.p;h.ts=l.ts}});
 const num=v=>/^[\s\d.,]+$/.test(v||'')?parseFloat(String(v).replace(/,/g,'')):NaN;
 async function refreshPx(){
-const b=$('pxBtn'),m=$('pxMsg');if(busy)return;
-const list=S.holdings.map(h=>h.t).slice(0,ROWS-1);if(!list.length)return;
-ran=pxSig();busy=true;b.disabled=true;m.textContent='Looking up '+list.length+' prices…';
-let msg='';
-try{
-const mcp=window.claude&&await claude.use('mcp');if(!mcp)throw{code:'open this page in Claude while signed in'};
-const call=async(tool,input)=>{const res=await mcp.callTool(GS,tool,Object.assign({spreadsheetId:SHEET},input));
-let p=res&&res.payload;if(typeof p==='string')p=JSON.parse(p);return p||{}};
-const stamp=Date.now();
-const f=[['=GOOGLEFINANCE("CURRENCY:USDSGD")'],...list.map(t=>[formula(t,stamp)])];
-while(f.length<ROWS)f.push(['']);
-// column B: each holding's value in S$; B1: total, read by the daily log in D:E
-const both=f.map((r,k)=>{if(!k)return [r[0],'=SUM(B2:B'+ROWS+')+'+(Number(S.cash)||0)];const h=S.holdings.find(x=>x.t===list[k-1]);return [r[0],h?'=A'+(k+1)+'*'+Number(h.s)+(CRYPTO.has(h.t)||isSGX(h.t)?'':'*$A$1'):'']});
-await call('update_formulas',{range:'Sheet1!A1:B'+ROWS,formulas:both});
-let v=[];
-for(let i=0;i<5;i++){
-await new Promise(r=>setTimeout(r,i?1500:500));
-const p=await call('get_values',{range:'Sheet1!A1:A'+ROWS});
-v=(p.values||(p.content&&p.content.values)||[]).map(r=>r[0]);
-if([0,...list.map((t,k)=>k+1)].every(k=>num(v[k])>0))break}
-const fx=num(v[0]);if(fx>0){S.fx=fx;S.fxTs=stamp}
-const miss=[];let upd=0;
-list.forEach((t,k)=>{let px=num(v[k+1]);if(!CRYPTO.has(t)&&!isSGX(t))px*=S.fx;
-const h=S.holdings.find(h=>h.t===t);
-if(h&&px>0){h.p=Math.round(px*10000)/10000;h.n='';h.ts=stamp;live[t]={p:h.p,ts:stamp};upd++}else if(h)miss.push(t)});
-try{const p=await call('get_values',{range:'Sheet1!D2:E500'});S.hist=S.hist||{};
-(p.values||(p.content&&p.content.values)||[]).forEach(r=>{const d=new Date(String(r[0]).replace(/ \d{1,2}:\d{2}.*$/,'')),v=num(r[1]);if(!isNaN(d)&&v>0)S.hist[d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')]=v})}catch(e){}
-if(upd===list.length){S.hist=S.hist||{};S.hist[todayKey]=Math.round(portVal())}
-if(upd){S.asOf=new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'});S.pxTs=stamp;savePx()}
-msg='Updated '+upd+' of '+list.length+(upd?', fetched '+S.asOf:'')+'.';
-if(miss.length)msg+=' No price for '+miss.join(', ')+', so the last saved price is shown.';
-}catch(e){msg='Could not reach Google Sheets ('+((e&&e.code)||'error')+'). Showing saved prices.'}
-busy=false;b.disabled=false;render();m.textContent=msg;autoPx()}
+const b=$('pxBtn'),m=$('pxMsg');if(busy||!S.holdings.length)return;
+ran=pxSig();busy=true;b.disabled=true;m.textContent='Looking up prices…';
+const get=async y=>{try{const r=await fetch('/api/price?s='+encodeURIComponent(y));return r.ok?await r.json():null}catch(e){return null}};
+const stamp=Date.now(),miss=[];let upd=0;
+const f=await get('USDSGD=X');if(f&&f.price>0){S.fx=f.price;S.fxTs=stamp}
+for(const h of S.holdings){const t=h.t;
+const q=await get(CRYPTO.has(t)?t+'-USD':isSGX(t)?code(t)+'.SI':t==='CSPX'?'CSPX.L':t);
+const px=!q?0:q.currency==='SGD'?q.price:q.currency==='USD'?q.price*(S.fx||0):0;
+if(px>0){h.p=Math.round(px*10000)/10000;h.n='';h.ts=stamp;live[t]={p:h.p,ts:stamp};upd++}else miss.push(t)}
+if(upd===S.holdings.length){S.hist=S.hist||{};S.hist[todayKey]=Math.round(portVal())}
+if(upd){S.asOf=new Date().toLocaleString([],{dateStyle:'medium',timeStyle:'short'});S.pxTs=stamp;savePx()}
+busy=false;b.disabled=false;render();m.textContent='Updated '+upd+' of '+S.holdings.length+'.'+(miss.length?' No price for '+miss.join(', ')+'.':'');autoPx()}
 const pxSig=()=>S.holdings.length?S.holdings.map(h=>h.t+':'+h.s).slice(0,ROWS-1).join()+'|'+S.cash:'';
-const autoPx=()=>{};
-$('pxBtn').style.display='none';
+const autoPx=()=>{const sig=pxSig();if(synced&&sig&&sig!==ran&&!busy)refreshPx()};
+$('pxBtn').onclick=refreshPx;
 setTimeout(autoPx,2500);
 render();scrollTo(sel);
 </script>
