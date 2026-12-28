@@ -107,6 +107,7 @@ svg{border-radius:8px}.tl,.stat{border-radius:8px}
 .mc,.mc .fill{border-radius:2px}.mc.today{outline-color:#e8eef1}.col.today{box-shadow:inset 0 -3px 0 var(--acc)}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
+<style>.mc.ph{background-color:#7d6b91!important}</style>
 </head>
 <body>
 <h1>2027 Goals</h1>
@@ -195,6 +196,8 @@ const PLAN=[
 ['Unilateral Legs & Core',E('Bulgarian Split Squats',3,3,'3 × 10–15/leg','20–25+',L),E('Single-Leg Calf Raises',3,3,'3 × 15–20/leg','25–30+',C),E('Side Plank',3,3,'3 × 40–60s/side','90–120+s',C)],
 ['Cardio & Upper Body',RUN('Intervals or brisk aerobic'),E('Pull-ups',4,4,'4 × 8–12','15–18+',L),E('Dips',3,4,'3–4 × 10–15','20–25+',L)],
 ['Active Recovery & Core',E('Reverse Lunges',2,3,'2–3 × 12–15, easy. Skip if legs feel heavy','',C),E('Single-Leg Glute Bridges',2,3,'2–3 × 12–15/leg','20–25+',C),E('Hanging Knee/Leg Raises',3,3,'3 × 10–15','15–20 leg raises',C)]];
+const PH={'01-01':'New Year’s Day','02-06':'Chinese New Year','02-07':'Chinese New Year','02-08':'Chinese New Year holiday','03-10':'Hari Raya Puasa','03-26':'Good Friday','05-01':'Labour Day','05-17':'Hari Raya Haji','05-20':'Vesak Day','08-09':'National Day','10-28':'Deepavali','12-25':'Christmas Day'};
+const phOf=k=>k.startsWith('2027-')?PH[k.slice(5)]:'';
 const plan=k=>PLAN[new Date(k+'T00:00').getDay()];
 const setsOf=(k,i,e)=>{const w=(S.wo||{})[k];if(w)return w.s[i]||[];const o=e.n==='Push-ups'?S.pu:e.n==='Pull-ups'?S.pl:null;return o&&o[k]?[o[k]]:[]};
 const exF=(e,v,km)=>{if(e.run){const t=S.dt&&S.dt.km!==undefined?S.dt.km:3;return t>0?Math.min((km||0)/t,1):km>0?1:0}return Math.min(v.filter(x=>x>0).length/e.req,1)};
@@ -211,7 +214,7 @@ const xBlock=(n,v)=>`<div data-xb style="margin-top:14px"><div class="row" style
 const fillX=()=>{const have=[...planned(sel),...Object.keys(domX())];$('addX').innerHTML='<option value="">+ Add an unscheduled exercise</option>'+ALLX.filter(n=>!have.includes(n)).map(n=>`<option>${n}</option>`).join('')};
 const livePct=()=>{const f=plan(sel).slice(1).reduce((a,e,i)=>{const v=vals(i),x=exF(e,v,v[0]);$('exp'+i).textContent=Math.round(x*100)+'%';return a+x},0)/3;const n=countX(domX()),m=mix(f,n,'to right');$('wOv2').textContent=Math.round(f*100)+'%'+(n?' + '+n+' extra':'');$('woBar').style.width=m.t*100+'%';$('woBar').style.setProperty('background',m.bg,'important')};
 let dirty=false;const fillDay=()=>{$('day').value=sel;$('tkm').value=S.dt&&S.dt.km!==undefined?S.dt.km:3;if(dirty)return;const p=plan(sel),w=(S.wo||{})[sel];
-$('woName').textContent=new Date(sel+'T00:00').toLocaleDateString('en-GB',{weekday:'long'})+': '+p[0];
+$('woName').textContent=new Date(sel+'T00:00').toLocaleDateString('en-GB',{weekday:'long'})+': '+p[0]+(phOf(sel)?' · 🟪 '+phOf(sel):'');
 $('wo').innerHTML=p.slice(1).map((e,i)=>{const a=w&&w.a&&w.a[i],v=setsOf(sel,i,e),name=e.alt?`<select data-alt="${i}" aria-label="Exercise choice"><option value="0">${e.n} · ${e.rx}</option><option value="1"${a?' selected':''}>${e.alt[0]} · ${e.alt[1]}</option></select>`:`<b>${e.n}</b>`;
 return `<div style="margin-top:14px"><div class="row" style="margin:0 0 4px"><span>${name}</span><span class="sub" id="exp${i}"></span></div><div class="sub">${[e.alt?'':e.rx,e.best&&'Max target '+e.best,e.rest].filter(Boolean).join(' · ')}</div><div class="f" style="margin-top:4px">${e.run?`<input data-ex="${i}" type="number" step="any" inputmode="decimal" placeholder="Distance (km)" aria-label="Run distance in km" value="${S.runs[sel]||''}">`:Array.from({length:e.max},(_,j)=>`<input data-ex="${i}" type="number" inputmode="numeric" placeholder="Set ${j+1}" aria-label="${e.n} set ${j+1}" value="${v[j]||''}">`).join('')}</div></div>`}).join('');$('xt').innerHTML=Object.entries(extrasOf(sel)).map(([n,v])=>xBlock(n,v)).join('');fillX();livePct()};
 const cloudSave=()=>{if(!dbDoc||!synced)return;clearTimeout(syncT);syncT=setTimeout(()=>{setSync('Saving…');dbDoc.set(JSON.parse(JSON.stringify(S))).then(()=>setSync('☁️ Saved to your account')).catch(()=>setSync('Could not sync, saved on this device only'))},600)};
@@ -252,7 +255,8 @@ for(let d=(mi<0?21:1);d<=dim;d++){const dt=new Date(yy,m,d),k=yy+'-'+String(m+1)
 html+=`<button class="mc${w===0||w===6?' we':''}${k===todayKey?' today':''}" data-k="${k}" aria-label="${k}"><div class="fill"></div></button>`}html+='</div></div>'}
 $('strip').innerHTML=html;
 function updTL(){
-document.querySelectorAll('.mc[data-k]').forEach(c=>{const k=c.dataset.k,f=dayF(k),n=countX(extrasOf(k)),any=f>0||n>0,m=mix(f,n,'to top');
+document.querySelectorAll('.mc[data-k]').forEach(c=>{if(phOf(c.dataset.k)){c.classList.add('ph');c.title=phOf(c.dataset.k)}
+const k=c.dataset.k,f=dayF(k),n=countX(extrasOf(k)),any=f>0||n>0,m=mix(f,n,'to top');
 const fl=c.querySelector('.fill');fl.style.height=any?Math.max(m.t*100,8)+'%':'0';fl.style.background=m.bg;c.style.background=f>=0.999&&!n?'#19e298':'';
 c.classList.toggle('sel',c.dataset.k===sel);c.title=any?Math.round(f*100)+'% of workout done'+(n?', '+n+' extra':''):''})}
 const scrollTo=()=>{};
