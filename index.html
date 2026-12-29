@@ -111,6 +111,10 @@ h2{font-size:17px;font-weight:600;letter-spacing:0}
 .bar{height:8px;border-radius:99px}.bar i{border-radius:99px}
 svg{border-radius:8px}.tl,.stat{border-radius:8px}
 .mc,.mc .fill{border-radius:2px}.mc.today{outline-color:#e8eef1}.col.today{box-shadow:inset 0 -3px 0 var(--acc)}
+  /* stop iOS from zooming in on focus */
+input,select,textarea{font-size:16px}
+select{max-width:100%}
+.row>span{min-width:0}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
 <style>.mc.ph{background-color:#7d6b91!important}</style>
