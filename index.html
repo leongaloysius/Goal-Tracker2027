@@ -338,6 +338,8 @@ gate.style.cssText='position:fixed;inset:0;z-index:99;background:#111;color:#fff
 gate.innerHTML='<b>2027 Goals Tracker</b><input id="em" type="email" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button id="in">Log in</button><span id="lm"></span>';
 gate.querySelectorAll('input,button').forEach(e=>e.style.cssText='font-size:16px;padding:10px;width:240px');
 document.body.appendChild(gate);
+const showForm=on=>{gate.querySelectorAll('input,button').forEach(e=>e.style.display=on?'':'none');$('lm').textContent=on?'':'Loading…'};
+showForm(false);
 (async()=>{try{
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const start=async user=>{
@@ -349,7 +351,7 @@ if(c&&(c.ts||0)>=(S.ts||0)){S=Object.assign({holdings:[],cash:0,runs:{},asOf:''}
 synced=true;gate.remove();render();if(!c||(S.ts||0)>(c.ts||0))cloudSave();setSync('☁️ Synced');
 };
 $('in').onclick=async()=>{const {data,error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});if(error)$('lm').textContent=error.message;else start(data.user)};
-const {data}=await sb.auth.getSession();if(data.session)start(data.session.user);
+const {data}=await sb.auth.getSession();if(data.session)start(data.session.user);else showForm(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&synced&&!dirty)location.reload()});
 }catch(e){$('lm').textContent='Setup incomplete: add your Supabase URL and key.'}})();
 $('editBtn').onclick=()=>{editing=!editing;$('editBtn').textContent=editing?'Done':'Edit';$('editBox').classList.toggle('hidden',!editing);render()};
